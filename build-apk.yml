@@ -1,0 +1,147 @@
+# Builds an Android APK from index.html and publishes it under "Releases".
+name: Build APK
+on:
+  push:
+    branches: [main, master]
+  workflow_dispatch:
+permissions:
+  contents: write
+jobs:
+  apk:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Create Android project files
+        run: |
+          mkdir -p app/assets app/res/drawable app/res/values app/res/values-night app/src
+          cp index.html app/assets/index.html
+
+          cat > app/AndroidManifest.xml <<'END'
+          <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+              package="com.gridcalc.app">
+              <application android:label="Grid Calculator"
+                  android:icon="@drawable/ic_launcher"
+                  android:theme="@style/AppTheme">
+                  <activity android:name=".MainActivity"
+                      android:exported="true"
+                      android:windowSoftInputMode="adjustResize"
+                      android:configChanges="orientation|screenSize|screenLayout|keyboardHidden">
+                      <intent-filter>
+                          <action android:name="android.intent.action.MAIN" />
+                          <category android:name="android.intent.category.LAUNCHER" />
+                      </intent-filter>
+                  </activity>
+              </application>
+          </manifest>
+          END
+
+          cat > app/src/MainActivity.java <<'END'
+          package com.gridcalc.app;
+
+          import android.app.Activity;
+          import android.content.ClipData;
+          import android.content.ClipboardManager;
+          import android.os.Bundle;
+          import android.webkit.JavascriptInterface;
+          import android.webkit.WebChromeClient;
+          import android.webkit.WebView;
+
+          public class MainActivity extends Activity {
+              @Override
+              protected void onCreate(Bundle state) {
+                  super.onCreate(state);
+                  WebView web = new WebView(this);
+                  web.getSettings().setJavaScriptEnabled(true);
+                  web.getSettings().setDomStorageEnabled(true);
+                  web.setWebChromeClient(new WebChromeClient());
+                  web.addJavascriptInterface(new Bridge(), "AndroidApp");
+                  web.loadUrl("file:///android_asset/index.html");
+                  setContentView(web);
+              }
+
+              class Bridge {
+                  @JavascriptInterface
+                  public void copy(String text) {
+                      ClipboardManager cm = (ClipboardManager) getSystemService(CLIPBOARD_SERVICE);
+                      cm.setPrimaryClip(ClipData.newPlainText("Energy report", text));
+                  }
+              }
+          }
+          END
+
+          cat > app/res/values/colors.xml <<'END'
+          <resources>
+              <color name="navy">#123A5C</color>
+          </resources>
+          END
+
+          cat > app/res/values/styles.xml <<'END'
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.Light.NoActionBar">
+                  <item name="android:statusBarColor">@color/navy</item>
+                  <item name="android:windowLightStatusBar">false</item>
+              </style>
+          </resources>
+          END
+
+          cat > app/res/values-night/styles.xml <<'END'
+          <resources>
+              <style name="AppTheme" parent="@android:style/Theme.DeviceDefault.NoActionBar">
+                  <item name="android:statusBarColor">@color/navy</item>
+              </style>
+          </resources>
+          END
+
+          cat > app/res/drawable/ic_launcher.xml <<'END'
+          <adaptive-icon xmlns:android="http://schemas.android.com/apk/res/android">
+              <background android:drawable="@color/navy" />
+              <foreground android:drawable="@drawable/bolt" />
+          </adaptive-icon>
+          END
+
+          cat > app/res/drawable/bolt.xml <<'END'
+          <vector xmlns:android="http://schemas.android.com/apk/res/android"
+              android:width="108dp" android:height="108dp"
+              android:viewportWidth="108" android:viewportHeight="108">
+              <group android:translateX="30" android:translateY="30"
+                  android:scaleX="2" android:scaleY="2">
+                  <path android:fillColor="#F2A14A"
+                      android:pathData="M13.5,2L4,14h6.5L9.5,22L20,9.5h-6.7z" />
+              </group>
+          </vector>
+          END
+
+      - name: Build and sign the APK
+        run: |
+          set -e
+          BT=$(ls -d "$ANDROID_HOME"/build-tools/* | sort -V | tail -1)
+          JAR=$(ls -d "$ANDROID_HOME"/platforms/android-* | sort -V | tail -1)/android.jar
+          mkdir -p build/classes build/dex
+
+          "$BT/aapt2" compile --dir app/res -o build/res.zip
+          "$BT/aapt2" link -o build/unsigned.apk -I "$JAR" \
+            --manifest app/AndroidManifest.xml -A app/assets \
+            --min-sdk-version 26 --target-sdk-version 34 \
+            --version-code "$GITHUB_RUN_NUMBER" --version-name "1.$GITHUB_RUN_NUMBER" \
+            build/res.zip
+
+          javac --release 8 -classpath "$JAR" -d build/classes app/src/MainActivity.java
+          "$BT/d8" --lib "$JAR" --min-api 26 --output build/dex $(find build/classes -name '*.class')
+          zip -j build/unsigned.apk build/dex/classes.dex
+
+          "$BT/zipalign" -f -p 4 build/unsigned.apk build/aligned.apk
+          keytool -genkeypair -keystore build/key.jks -storepass android -keypass android \
+            -alias app -keyalg RSA -keysize 2048 -validity 10000 -dname "CN=Grid Calculator"
+          "$BT/apksigner" sign --ks build/key.jks --ks-pass pass:android \
+            --out GridCalculator.apk build/aligned.apk
+          "$BT/apksigner" verify GridCalculator.apk
+
+      - name: Publish release
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release create "v1.$GITHUB_RUN_NUMBER" GridCalculator.apk \
+            --target "$GITHUB_SHA" \
+            --title "Grid Calculator 1.$GITHUB_RUN_NUMBER" \
+            --notes "Download GridCalculator.apk and open it on your Android phone."

@@ -1,0 +1,1061 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<title>Grid station energy calculator</title>
+<style>
+:root {
+  /* Layout: navy header with tabs, then stacked input cards, a sticky Start button, and colour-coded result tiles (blue = day, indigo = night, amber = peak, teal = off-peak). */
+  color-scheme: light;
+  --bg: #ecf0f5;
+  --surface: #ffffff;
+  --inset: #f1f4f8;
+  --ink: #0d1b2a;
+  --ink-2: #4a5b6b;
+  --line: #d2dbe5;
+  --brand: #123a5c;
+  --brand-ink: #ffffff;
+  --brand-sub: #aac4d9;
+  --brand-fade: rgba(255, 255, 255, 0.12);
+  --accent: #0b63c5;
+  --accent-ink: #ffffff;
+  --accent-soft: #d9e9fb;
+  --day: #1177b5;
+  --day-soft: #d8ecf8;
+  --day-ink: #0b5a8a;
+  --night: #4a43b3;
+  --night-soft: #e3e1f8;
+  --night-ink: #3a3499;
+  --peak: #c76a00;
+  --peak-soft: #fde7cc;
+  --peak-ink: #8f4a00;
+  --off: #0b8a79;
+  --off-soft: #d3efea;
+  --off-ink: #08665a;
+  --ok: #17683a;
+  --ok-bg: #dcf1e3;
+  --bad: #b3261e;
+  --bad-bg: #fbe0dd;
+  --warn: #8a5200;
+  --warn-bg: #fcefd6;
+  --font-head: 'Barlow Semi Condensed', 'Arial Narrow', system-ui, sans-serif;
+  --font-body: 'Source Sans 3', system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif;
+  --font-mono: 'IBM Plex Mono', ui-monospace, 'SF Mono', Menlo, Consolas, monospace;
+  padding-top: env(safe-area-inset-top, 0px);
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) {
+    color-scheme: dark;
+    --bg: #0a121a;
+    --surface: #121e2a;
+    --inset: #182735;
+    --ink: #e6edf3;
+    --ink-2: #9fb1c0;
+    --line: #28394a;
+    --brand: #16314a;
+    --brand-ink: #f2f7fb;
+    --brand-sub: #9db8cc;
+    --accent: #5aa9ff;
+    --accent-ink: #04203d;
+    --accent-soft: #15324f;
+    --day: #5fb4e8;
+    --day-soft: #11344a;
+    --day-ink: #8fd0f5;
+    --night: #a09cf2;
+    --night-soft: #25235a;
+    --night-ink: #c4c1fa;
+    --peak: #f2a14a;
+    --peak-soft: #3b2a12;
+    --peak-ink: #f7c283;
+    --off: #43cdb9;
+    --off-soft: #11393a;
+    --off-ink: #7fe0d1;
+    --ok: #7fd8a0;
+    --ok-bg: #16382a;
+    --bad: #ff8f86;
+    --bad-bg: #442220;
+    --warn: #f0b862;
+    --warn-bg: #3a2c10;
+  }
+}
+:root[data-theme="dark"] {
+  color-scheme: dark;
+  --bg: #0a121a;
+  --surface: #121e2a;
+  --inset: #182735;
+  --ink: #e6edf3;
+  --ink-2: #9fb1c0;
+  --line: #28394a;
+  --brand: #16314a;
+  --brand-ink: #f2f7fb;
+  --brand-sub: #9db8cc;
+  --accent: #5aa9ff;
+  --accent-ink: #04203d;
+  --accent-soft: #15324f;
+  --day: #5fb4e8;
+  --day-soft: #11344a;
+  --day-ink: #8fd0f5;
+  --night: #a09cf2;
+  --night-soft: #25235a;
+  --night-ink: #c4c1fa;
+  --peak: #f2a14a;
+  --peak-soft: #3b2a12;
+  --peak-ink: #f7c283;
+  --off: #43cdb9;
+  --off-soft: #11393a;
+  --off-ink: #7fe0d1;
+  --ok: #7fd8a0;
+  --ok-bg: #16382a;
+  --bad: #ff8f86;
+  --bad-bg: #442220;
+  --warn: #f0b862;
+  --warn-bg: #3a2c10;
+}
+@media (prefers-reduced-motion: reduce) { *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important; } }
+[hidden] { display: none !important; }
+* { box-sizing: border-box; }
+html { -webkit-text-size-adjust: 100%; }
+body {
+  margin: 0;
+  background: var(--bg);
+  color: var(--ink);
+  font-family: var(--font-body);
+  font-size: 16px;
+  line-height: 1.5;
+  padding-block: 14px 40px;
+  padding-left: max(16px, env(safe-area-inset-left, 0px));
+  padding-right: max(16px, env(safe-area-inset-right, 0px));
+}
+button, input, select, textarea { font: inherit; color: inherit; }
+</style>
+<style>
+.wrap { max-width: 760px; margin: 0 auto; display: flex; flex-direction: column; gap: 16px; }
+.view { display: flex; flex-direction: column; gap: 16px; }
+form { display: flex; flex-direction: column; gap: 16px; }
+
+/* header and tabs */
+.top { background: var(--brand); color: var(--brand-ink); border-radius: 16px; padding: 16px; display: flex; flex-direction: column; gap: 14px; }
+.brand-row { display: flex; align-items: center; gap: 12px; }
+.logo { flex: none; width: 44px; height: 44px; border-radius: 12px; background: var(--brand-fade); display: grid; place-items: center; }
+.logo svg { width: 24px; height: 24px; fill: var(--peak); }
+.top h1 { font-family: var(--font-head); font-weight: 700; font-size: clamp(1.4rem, 5.4vw, 1.9rem); line-height: 1.1; letter-spacing: .005em; margin: 0; text-wrap: balance; }
+.top p { margin: 2px 0 0; color: var(--brand-sub); font-size: .9rem; }
+.tabs { display: flex; gap: 4px; padding: 4px; background: var(--brand-fade); border-radius: 12px; }
+.tab { flex: 1; min-height: 44px; border: 0; border-radius: 9px; background: transparent; color: var(--brand-ink); font-weight: 600; font-size: 1rem; cursor: pointer; display: inline-flex; align-items: center; justify-content: center; gap: 8px; }
+.tab[aria-selected="true"] { background: var(--surface); color: var(--ink); }
+.tab:focus-visible { outline: 3px solid var(--peak); outline-offset: 1px; }
+.tab .count { min-width: 22px; padding: 0 7px; border-radius: 11px; font: 600 .78rem/22px var(--font-mono); text-align: center; background: var(--brand-fade); color: var(--brand-ink); }
+.tab[aria-selected="true"] .count { background: var(--accent-soft); color: var(--accent); }
+
+/* cards and fields */
+.card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 18px; display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+.card-head { display: flex; justify-content: space-between; align-items: flex-start; gap: 10px 14px; flex-wrap: wrap; }
+.card-head h2 { font-family: var(--font-head); font-weight: 600; font-size: 1.3rem; line-height: 1.2; margin: 0; }
+.card-head p { margin: 2px 0 0; color: var(--ink-2); font-size: .92rem; }
+.chip { flex: none; font: 500 .78rem/1 var(--font-mono); padding: 6px 10px; border-radius: 999px; background: var(--inset); color: var(--ink-2); border: 1px solid var(--line); white-space: nowrap; }
+.chip.full { background: var(--ok-bg); color: var(--ok); border-color: transparent; }
+.sub { margin: 0; font-size: .76rem; font-weight: 700; letter-spacing: .08em; text-transform: uppercase; color: var(--ink-2); }
+.block { display: flex; flex-direction: column; gap: 12px; }
+.grid-3, .grid-2 { display: grid; gap: 14px; }
+.grid-3 { grid-template-columns: 1fr; }
+.grid-2 { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .grid-3 { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.field { display: flex; flex-direction: column; gap: 6px; min-width: 0; }
+.field label { font-weight: 600; font-size: .95rem; }
+.hint { margin: 0; font-size: .82rem; color: var(--ink-2); }
+.err { margin: 0; font-size: .84rem; color: var(--bad); font-weight: 600; }
+.input-wrap { display: flex; align-items: center; min-height: 50px; background: var(--inset); border: 1.5px solid var(--line); border-radius: 10px; }
+.input-wrap:focus-within { border-color: var(--accent); box-shadow: 0 0 0 3px var(--accent-soft); }
+.input-wrap input, .input-wrap select { flex: 1; min-width: 0; width: 100%; border: 0; background: transparent; outline: 0; font: 500 1.12rem var(--font-mono); font-variant-numeric: tabular-nums; padding: 10px 4px 10px 12px; }
+.input-wrap select { font-family: var(--font-body); font-size: 1rem; padding-right: 8px; }
+.input-wrap input[type="date"] { font-family: var(--font-body); font-size: 1rem; padding-right: 10px; }
+.unit { padding: 0 12px 0 4px; color: var(--ink-2); font: 500 .8rem var(--font-mono); }
+.field.invalid .input-wrap { border-color: var(--bad); }
+.date-row { display: flex; gap: 10px; align-items: flex-end; flex-wrap: wrap; }
+.date-row .field { flex: 1 1 200px; max-width: 260px; }
+.meter { display: flex; flex-direction: column; gap: 12px; background: var(--inset); border-radius: 12px; padding: 14px; }
+.meter h3 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 1.1rem; }
+.meter h3 span { font-family: var(--font-body); font-weight: 400; font-size: .88rem; color: var(--ink-2); margin-left: 6px; }
+.meter .input-wrap { background: var(--surface); }
+
+/* buttons */
+.btn { font: 700 1.05rem var(--font-body); min-height: 50px; padding: 0 18px; border-radius: 12px; border: 1.5px solid transparent; cursor: pointer; }
+.btn:focus-visible { outline: 3px solid var(--accent); outline-offset: 2px; }
+.btn-primary { background: var(--accent); color: var(--accent-ink); }
+.btn-primary:hover { filter: brightness(1.08); }
+.btn-ghost { background: var(--surface); color: var(--ink); border-color: var(--line); min-height: 44px; font-size: .95rem; font-weight: 600; }
+.btn-ghost:hover { background: var(--inset); }
+.btn-small { min-height: 40px; padding: 0 14px; font-size: .9rem; }
+.btn.armed { border-color: var(--bad); color: var(--bad); background: var(--bad-bg); }
+.btn-row { display: flex; gap: 10px; flex-wrap: wrap; }
+.btn-row .btn { flex: 1 1 130px; }
+.actions { display: flex; flex-direction: column; gap: 10px; }
+.actionbar { position: sticky; bottom: 0; z-index: 5; padding: 14px 0 12px; background: linear-gradient(to top, var(--bg) 72%, transparent); }
+.actionbar .btn { width: 100%; min-height: 54px; font-size: 1.12rem; }
+
+/* results */
+.stale { margin: 0; padding: 10px 12px; border-radius: 10px; background: var(--warn-bg); color: var(--warn); font-size: .92rem; font-weight: 600; }
+.empty p { margin: 0 0 8px; }
+.empty ul { margin: 0; padding-left: 1.2rem; color: var(--ink-2); font-size: .95rem; }
+.res-date { margin: 0; font-size: .92rem; color: var(--ink-2); }
+.res-stack { display: flex; flex-direction: column; gap: 22px; }
+.rsec { display: flex; flex-direction: column; gap: 12px; }
+.rsec-head h3 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 1.2rem; }
+.rsec-head p { margin: 0; font-size: .85rem; color: var(--ink-2); }
+.tiles { display: grid; gap: 12px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.tiles.three { grid-template-columns: 1fr; }
+@media (min-width: 560px) { .tiles.three { grid-template-columns: repeat(3, minmax(0, 1fr)); } }
+.tile { background: var(--inset); border-radius: 12px; padding: 14px; display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+.tile.day { background: var(--day-soft); }
+.tile.night { background: var(--night-soft); }
+.tile.peak { background: var(--peak-soft); }
+.tile.off { background: var(--off-soft); }
+.t-label { font-weight: 700; font-size: .92rem; }
+.tile.day .t-label { color: var(--day-ink); }
+.tile.night .t-label { color: var(--night-ink); }
+.tile.peak .t-label { color: var(--peak-ink); }
+.tile.off .t-label { color: var(--off-ink); }
+.t-val { font: 600 clamp(1.35rem, 6.2vw, 1.8rem)/1.15 var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.t-val small { font-size: .78rem; font-weight: 500; color: var(--ink-2); }
+.t-val.empty { color: var(--ink-2); }
+.t-formula { font-size: .8rem; color: var(--ink-2); }
+.t-need { font-size: .8rem; color: var(--ink-2); font-style: italic; }
+.t-warn { font-size: .82rem; font-weight: 600; color: var(--warn); }
+.tile.neg .t-val { color: var(--warn); }
+.tile.hero { background: var(--brand); color: var(--brand-ink); padding: 18px; }
+.tile.hero .t-label { color: var(--brand-sub); font-size: .8rem; letter-spacing: .08em; text-transform: uppercase; }
+.tile.hero .t-val { font-size: clamp(2rem, 11vw, 3rem); }
+.tile.hero .t-val small, .tile.hero .t-formula, .tile.hero .t-need { color: var(--brand-sub); }
+.tile.hero .t-warn { color: var(--peak-soft); }
+.split { display: flex; flex-direction: column; gap: 6px; }
+.bar { display: flex; height: 12px; border-radius: 6px; overflow: hidden; background: var(--inset); }
+.seg { height: 100%; }
+.seg.day { background: var(--day); }
+.seg.night { background: var(--night); }
+.seg.peak { background: var(--peak); }
+.seg.off { background: var(--off); }
+.legend { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 2px 14px; font: 500 .8rem var(--font-mono); color: var(--ink-2); }
+.check { border-radius: 12px; padding: 12px 14px; display: flex; gap: 12px; align-items: flex-start; background: var(--inset); }
+.check.ok { background: var(--ok-bg); color: var(--ok); }
+.check.bad { background: var(--bad-bg); color: var(--bad); }
+.c-icon { flex: none; width: 28px; height: 28px; border-radius: 50%; display: grid; place-items: center; font-weight: 700; background: var(--surface); }
+.c-text { min-width: 0; }
+.c-text strong { display: block; font-size: .98rem; }
+.c-sub { font: 400 .82rem var(--font-mono); font-variant-numeric: tabular-nums; margin-top: 2px; overflow-wrap: anywhere; }
+.check.idle .c-sub { font-family: var(--font-body); color: var(--ink-2); }
+.res-actions { display: flex; flex-direction: column; gap: 10px; }
+.fallback { display: flex; flex-direction: column; gap: 6px; }
+.copybox { width: 100%; font: 400 .85rem/1.5 var(--font-mono); background: var(--inset); border: 1.5px solid var(--line); border-radius: 10px; padding: 10px 12px; resize: vertical; }
+
+/* history */
+.h-list { display: flex; flex-direction: column; gap: 14px; }
+.h-card { background: var(--surface); border: 1px solid var(--line); border-radius: 14px; padding: 16px; display: flex; flex-direction: column; gap: 14px; min-width: 0; }
+.h-top { display: flex; justify-content: space-between; gap: 8px 12px; flex-wrap: wrap; align-items: flex-start; }
+.h-top h3 { margin: 0; font-family: var(--font-head); font-weight: 600; font-size: 1.25rem; }
+.h-top p { margin: 0; font-size: .84rem; color: var(--ink-2); }
+.pills { display: flex; gap: 6px; flex-wrap: wrap; }
+.pill { font-size: .78rem; font-weight: 700; line-height: 1.2; padding: 4px 10px; border-radius: 999px; background: var(--inset); color: var(--ink-2); }
+.pill.ok { background: var(--ok-bg); color: var(--ok); }
+.pill.bad { background: var(--bad-bg); color: var(--bad); }
+.pill.note { background: var(--warn-bg); color: var(--warn); }
+.h-grid { margin: 0; display: grid; gap: 10px 14px; grid-template-columns: repeat(2, minmax(0, 1fr)); }
+@media (min-width: 560px) { .h-grid { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+.h-grid div { min-width: 0; }
+.h-grid dt { font-size: .76rem; font-weight: 700; color: var(--ink-2); }
+.h-grid dd { margin: 0; font: 600 .98rem var(--font-mono); font-variant-numeric: tabular-nums; overflow-wrap: anywhere; }
+.h-grid .c-day dt { color: var(--day-ink); }
+.h-grid .c-night dt { color: var(--night-ink); }
+.h-grid .c-peak dt { color: var(--peak-ink); }
+.h-grid .c-off dt { color: var(--off-ink); }
+.h-empty { text-align: left; }
+.h-empty p { margin: 0 0 6px; }
+
+/* toast and footer */
+.toast { position: fixed; left: 50%; transform: translateX(-50%); bottom: calc(env(safe-area-inset-bottom, 0px) + 92px); z-index: 20; max-width: min(92vw, 460px); background: var(--ink); color: var(--bg); padding: 12px 16px; border-radius: 12px; font-weight: 600; font-size: .95rem; text-align: center; }
+.toast.bad { background: var(--bad); color: #ffffff; }
+.foot { margin: 0; font-size: .82rem; color: var(--ink-2); }
+</style>
+</head>
+<body>
+<main class="wrap">
+  <header class="top">
+    <div class="brand-row">
+      <div class="logo" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M13.5 2 4 14h6.5L9.5 22 20 9.5h-6.7z"></path></svg></div>
+      <div>
+        <h1>Grid station energy calculator</h1>
+        <p>Daily log sheet, 7 AM to 6 AM</p>
+      </div>
+    </div>
+    <div class="tabs" role="tablist" aria-label="Pages">
+      <button type="button" class="tab" role="tab" id="tab-calc" aria-selected="true" aria-controls="view-calc">Calculator</button>
+      <button type="button" class="tab" role="tab" id="tab-hist" aria-selected="false" aria-controls="view-hist">History <span class="count" id="hist-count">0</span></button>
+    </div>
+  </header>
+
+  <div class="view" id="view-calc" role="tabpanel" aria-labelledby="tab-calc">
+    <form id="calc" novalidate autocomplete="off">
+      <section class="card" aria-labelledby="h-date">
+        <div class="card-head">
+          <div>
+            <h2 id="h-date">Log sheet date</h2>
+            <p>The date of today's 6 AM reading.</p>
+          </div>
+        </div>
+        <div class="date-row">
+          <div class="field">
+            <label for="log_date">Date</label>
+            <div class="input-wrap"><input type="date" id="log_date"></div>
+          </div>
+          <button type="button" class="btn btn-ghost btn-small" id="btn-today">Set to today</button>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-kwh">
+        <div class="card-head">
+          <div>
+            <h2 id="h-kwh">Active energy (kWh)</h2>
+            <p>Readings from the VCB meter. Five readings are needed.</p>
+          </div>
+          <span class="chip" id="cnt-kwh">0 of 5 entered</span>
+        </div>
+
+        <div class="block">
+          <p class="sub">Main readings</p>
+          <div class="grid-3">
+            <div class="field">
+              <label for="kwh_y6">Yesterday 6:00 AM</label>
+              <div class="input-wrap"><input id="kwh_y6" inputmode="decimal" placeholder="e.g. 1204350" aria-describedby="kwh_y6_h"><span class="unit">kWh</span></div>
+              <p class="hint" id="kwh_y6_h">Last reading of the previous sheet</p>
+            </div>
+            <div class="field">
+              <label for="kwh_18">Evening 18:00 (6 PM)</label>
+              <div class="input-wrap"><input id="kwh_18" inputmode="decimal" placeholder="e.g. 1214130" aria-describedby="kwh_18_h"><span class="unit">kWh</span></div>
+              <p class="hint" id="kwh_18_h">Evening reading on this sheet</p>
+            </div>
+            <div class="field">
+              <label for="kwh_t6">Today 6:00 AM</label>
+              <div class="input-wrap"><input id="kwh_t6" inputmode="decimal" placeholder="e.g. 1224350" aria-describedby="kwh_t6_h"><span class="unit">kWh</span></div>
+              <p class="hint" id="kwh_t6_h">Last reading on this sheet</p>
+            </div>
+          </div>
+        </div>
+
+        <div class="block">
+          <p class="sub">Peak hours</p>
+          <div class="grid-2">
+            <div class="field">
+              <label for="hour_start">Peak starts at</label>
+              <div class="input-wrap"><select id="hour_start"></select></div>
+            </div>
+            <div class="field">
+              <label for="hour_end">Peak ends at</label>
+              <div class="input-wrap"><select id="hour_end"></select></div>
+            </div>
+            <div class="field">
+              <label for="kwh_ps">Peak start reading</label>
+              <div class="input-wrap"><input id="kwh_ps" inputmode="decimal" placeholder="e.g. 1213290" aria-describedby="kwh_ps_h"><span class="unit">kWh</span></div>
+              <p class="hint" id="kwh_ps_h">Meter reading at 17:00 (5 PM)</p>
+            </div>
+            <div class="field">
+              <label for="kwh_pe">Peak end reading</label>
+              <div class="input-wrap"><input id="kwh_pe" inputmode="decimal" placeholder="e.g. 1216680" aria-describedby="kwh_pe_h"><span class="unit">kWh</span></div>
+              <p class="hint" id="kwh_pe_h">Meter reading at 21:00 (9 PM)</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="card" aria-labelledby="h-other">
+        <div class="card-head">
+          <div>
+            <h2 id="h-other">Other meters</h2>
+            <p>Two readings each: yesterday 6 AM and today 6 AM.</p>
+          </div>
+          <span class="chip" id="cnt-other">0 of 6 entered</span>
+        </div>
+
+        <div class="meter">
+          <h3>kVArh <span>Reactive energy</span></h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="kvarh_y6">Yesterday 6 AM</label>
+              <div class="input-wrap"><input id="kvarh_y6" inputmode="decimal" placeholder="e.g. 402180"><span class="unit">kVArh</span></div>
+            </div>
+            <div class="field">
+              <label for="kvarh_t6">Today 6 AM</label>
+              <div class="input-wrap"><input id="kvarh_t6" inputmode="decimal" placeholder="e.g. 408900"><span class="unit">kVArh</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="meter">
+          <h3>MWh <span>Active energy, mega units</span></h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="mwh_y6">Yesterday 6 AM</label>
+              <div class="input-wrap"><input id="mwh_y6" inputmode="decimal" placeholder="e.g. 1204.35"><span class="unit">MWh</span></div>
+            </div>
+            <div class="field">
+              <label for="mwh_t6">Today 6 AM</label>
+              <div class="input-wrap"><input id="mwh_t6" inputmode="decimal" placeholder="e.g. 1224.35"><span class="unit">MWh</span></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="meter">
+          <h3>MVArh <span>Reactive energy, mega units</span></h3>
+          <div class="grid-2">
+            <div class="field">
+              <label for="mvarh_y6">Yesterday 6 AM</label>
+              <div class="input-wrap"><input id="mvarh_y6" inputmode="decimal" placeholder="e.g. 402.18"><span class="unit">MVArh</span></div>
+            </div>
+            <div class="field">
+              <label for="mvarh_t6">Today 6 AM</label>
+              <div class="input-wrap"><input id="mvarh_t6" inputmode="decimal" placeholder="e.g. 408.9"><span class="unit">MVArh</span></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <div class="actions">
+        <div class="btn-row">
+          <button type="button" class="btn btn-ghost" id="btn-example">Fill example numbers</button>
+          <button type="button" class="btn btn-ghost" id="btn-clear">Clear all</button>
+        </div>
+        <div class="actionbar">
+          <button type="submit" class="btn btn-primary" id="btn-calc">Start calculation</button>
+        </div>
+      </div>
+    </form>
+
+    <section class="card" id="results" aria-labelledby="res-h">
+      <div class="card-head">
+        <div>
+          <h2 id="res-h" tabindex="-1">Results</h2>
+          <p>Your daily figures appear here.</p>
+        </div>
+      </div>
+      <p class="stale" id="stale" hidden>Readings changed since the last calculation. Press Start calculation to update.</p>
+
+      <div id="res-empty" class="empty">
+        <p>Enter your readings above and press <strong>Start calculation</strong>. You will get:</p>
+        <ul>
+          <li>Daily total kWh</li>
+          <li>6 to 18 and 18 to 6, verified against the daily total</li>
+          <li>Peak and off-peak kWh, verified against the daily total</li>
+          <li>Daily kVArh, MWh and MVArh</li>
+        </ul>
+      </div>
+
+      <div id="res-body" hidden>
+        <div class="res-stack" id="res-content"></div>
+        <div class="res-actions" style="margin-top:22px">
+          <div class="btn-row">
+            <button type="button" class="btn btn-ghost" id="btn-copy">Copy summary</button>
+            <button type="button" class="btn btn-ghost" id="btn-next">Start next day</button>
+          </div>
+          <p class="hint">Start next day moves today's 6 AM readings into the Yesterday 6 AM fields, clears the rest and moves the date forward by one day. Every calculation is saved in History.</p>
+        </div>
+      </div>
+    </section>
+  </div>
+
+  <div class="view" id="view-hist" role="tabpanel" aria-labelledby="tab-hist" hidden>
+    <section class="card" aria-labelledby="hist-h">
+      <div class="card-head">
+        <div>
+          <h2 id="hist-h">History</h2>
+          <p>Your last 10 calculations, newest first. Calculating the same date again replaces that day's entry.</p>
+        </div>
+        <button type="button" class="btn btn-ghost btn-small" id="btn-hist-clear" hidden>Clear history</button>
+      </div>
+      <div class="h-list" id="hist-list"></div>
+    </section>
+  </div>
+
+  <section class="card fallback" id="fallback" hidden>
+    <label for="copybox"><strong>Copy blocked.</strong> The text is selected below. Copy it by hand.</label>
+    <textarea id="copybox" class="copybox" rows="10" readonly></textarea>
+  </section>
+
+  <p class="foot" id="foot" hidden>Your entries and History are remembered on this device only.</p>
+</main>
+<div class="toast" id="toast" role="status" aria-live="polite" hidden></div>
+
+<script>
+(function () {
+  'use strict';
+  function $(id) { return document.getElementById(id); }
+
+  var KEYS = ['kwh_y6', 'kwh_18', 'kwh_t6', 'kwh_ps', 'kwh_pe', 'kvarh_y6', 'kvarh_t6', 'mwh_y6', 'mwh_t6', 'mvarh_y6', 'mvarh_t6'];
+  var GROUPS = { kwh: ['kwh_y6', 'kwh_18', 'kwh_t6', 'kwh_ps', 'kwh_pe'], other: ['kvarh_y6', 'kvarh_t6', 'mwh_y6', 'mwh_t6', 'mvarh_y6', 'mvarh_t6'] };
+  var NAMES = {
+    kwh_y6: 'Yesterday 6 AM (kWh)', kwh_18: '18:00 reading (kWh)', kwh_t6: 'Today 6 AM (kWh)',
+    kwh_ps: 'Peak start reading (kWh)', kwh_pe: 'Peak end reading (kWh)',
+    kvarh_y6: 'Yesterday 6 AM (kVArh)', kvarh_t6: 'Today 6 AM (kVArh)',
+    mwh_y6: 'Yesterday 6 AM (MWh)', mwh_t6: 'Today 6 AM (MWh)',
+    mvarh_y6: 'Yesterday 6 AM (MVArh)', mvarh_t6: 'Today 6 AM (MVArh)'
+  };
+  var EXAMPLE = {
+    kwh_y6: '1204350', kwh_ps: '1213290', kwh_18: '1214130', kwh_pe: '1216680', kwh_t6: '1224350',
+    kvarh_y6: '402180', kvarh_t6: '408900', mwh_y6: '1204.35', mwh_t6: '1224.35', mvarh_y6: '402.18', mvarh_t6: '408.9'
+  };
+  var CARRY = [['kwh_t6', 'kwh_y6'], ['kvarh_t6', 'kvarh_y6'], ['mwh_t6', 'mwh_y6'], ['mvarh_t6', 'mvarh_y6']];
+  var STORE = 'grid-energy-calc-v1';
+  var HSTORE = 'grid-energy-history-v1';
+  var MAXH = 10;
+  var shown = false;
+  var lastSummary = '';
+  var hist = [];
+  var toastTimer = null;
+
+  function pad(n) { return (n < 10 ? '0' : '') + n; }
+  function round6(n) { return Math.round(n * 1e6) / 1e6; }
+  function fmt(n) { return n.toLocaleString('en-US', { maximumFractionDigits: 3 }); }
+  function hl(h) { var h12 = h % 12 || 12; return pad(h) + ':00 (' + h12 + ' ' + (h < 12 ? 'AM' : 'PM') + ')'; }
+  function todayStr() { var d = new Date(); return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate()); }
+  function isDate(s) { return /^\d{4}-\d{2}-\d{2}$/.test(s); }
+  function fmtDate(s) {
+    if (!isDate(s)) return 'no date set';
+    var p = s.split('-');
+    return new Date(+p[0], +p[1] - 1, +p[2]).toLocaleDateString('en-GB', { day: 'numeric', month: 'short', year: 'numeric' });
+  }
+  function fmtStamp(iso) {
+    var d = new Date(iso);
+    if (isNaN(d.getTime())) return '';
+    return d.toLocaleString('en-GB', { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
+  }
+  function addDay(s) {
+    if (!isDate(s)) return todayStr();
+    var p = s.split('-'), d = new Date(+p[0], +p[1] - 1, +p[2] + 1);
+    return d.getFullYear() + '-' + pad(d.getMonth() + 1) + '-' + pad(d.getDate());
+  }
+  function el(tag, cls, text) {
+    var n = document.createElement(tag);
+    if (cls) n.className = cls;
+    if (text !== undefined) n.textContent = text;
+    return n;
+  }
+  function toast(msg, bad) {
+    var t = $('toast');
+    t.textContent = msg;
+    t.className = 'toast' + (bad ? ' bad' : '');
+    t.hidden = false;
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () { t.hidden = true; }, 4200);
+  }
+
+  /* peak hour pickers */
+  ['hour_start', 'hour_end'].forEach(function (id, i) {
+    var s = $(id);
+    for (var h = 0; h < 24; h++) {
+      var o = document.createElement('option');
+      o.value = String(h);
+      o.textContent = hl(h);
+      s.appendChild(o);
+    }
+    s.value = i === 0 ? '17' : '21';
+  });
+  function hourVal(id, def) {
+    var n = parseInt($(id).value, 10);
+    return isFinite(n) && n >= 0 && n <= 23 ? n : def;
+  }
+  function syncHints() {
+    $('kwh_ps_h').textContent = 'Meter reading at ' + hl(hourVal('hour_start', 17));
+    $('kwh_pe_h').textContent = 'Meter reading at ' + hl(hourVal('hour_end', 21));
+  }
+  function updateCounts() {
+    Object.keys(GROUPS).forEach(function (g) {
+      var n = GROUPS[g].filter(function (k) { return $(k).value.trim() !== ''; }).length;
+      var c = $('cnt-' + g);
+      c.textContent = n + ' of ' + GROUPS[g].length + ' entered';
+      c.classList.toggle('full', n === GROUPS[g].length);
+    });
+  }
+
+  /* reading parser: digits with optional decimal point, commas ignored */
+  function parseVal(id) {
+    var raw = $(id).value.trim().replace(/,/g, '');
+    if (raw === '') return { state: 'empty' };
+    if (!/^(\d+\.?\d*|\.\d+)$/.test(raw)) return { state: 'bad' };
+    return { state: 'ok', v: parseFloat(raw) };
+  }
+  function setInvalid(id, bad) {
+    var input = $(id), f = input.closest('.field'), e = f.querySelector('.err');
+    var hint = $(id + '_h');
+    if (bad) {
+      f.classList.add('invalid');
+      if (!e) { e = el('p', 'err'); e.id = id + '_e'; f.appendChild(e); }
+      e.textContent = 'Use numbers only, for example 1204350.5';
+      input.setAttribute('aria-invalid', 'true');
+      input.setAttribute('aria-describedby', id + '_e');
+    } else {
+      f.classList.remove('invalid');
+      if (e) e.remove();
+      input.removeAttribute('aria-invalid');
+      if (hint) input.setAttribute('aria-describedby', id + '_h'); else input.removeAttribute('aria-describedby');
+    }
+  }
+
+  /* the calculations: plain plus and minus */
+  function compute() {
+    var v = {}, anyBad = false;
+    KEYS.forEach(function (k) {
+      var p = parseVal(k);
+      v[k] = p;
+      if (p.state === 'bad') anyBad = true;
+      setInvalid(k, p.state === 'bad');
+    });
+    var s = hourVal('hour_start', 17), e = hourVal('hour_end', 21);
+    function g(k) { return v[k].v; }
+    function R(name, formula, deps, fn, unit) {
+      var miss = deps.filter(function (d) { return v[d].state !== 'ok'; });
+      return { name: name, formula: formula, unit: unit, miss: miss, value: miss.length ? null : round6(fn()) };
+    }
+    var total = R('Daily total', 'Today 6 AM − Yesterday 6 AM', ['kwh_t6', 'kwh_y6'],
+      function () { return g('kwh_t6') - g('kwh_y6'); }, 'kWh');
+    var p1 = R('6 to 18', '18:00 reading − Yesterday 6 AM', ['kwh_18', 'kwh_y6'],
+      function () { return g('kwh_18') - g('kwh_y6'); }, 'kWh');
+    var p2 = R('18 to 6', 'Today 6 AM − 18:00 reading', ['kwh_t6', 'kwh_18'],
+      function () { return g('kwh_t6') - g('kwh_18'); }, 'kWh');
+    var peak = R('Peak (' + s + ' to ' + e + ')', 'Peak end reading − Peak start reading', ['kwh_pe', 'kwh_ps'],
+      function () { return g('kwh_pe') - g('kwh_ps'); }, 'kWh');
+    var off = R('Off-peak total', '(Peak start − Yesterday 6 AM) + (Today 6 AM − Peak end)', ['kwh_ps', 'kwh_y6', 'kwh_t6', 'kwh_pe'],
+      function () { return (g('kwh_ps') - g('kwh_y6')) + (g('kwh_t6') - g('kwh_pe')); }, 'kWh');
+    function C(formula, a, b) {
+      var miss = [];
+      [a, b, total].forEach(function (r) { r.miss.forEach(function (k) { if (miss.indexOf(k) < 0) miss.push(k); }); });
+      var ok = miss.length === 0;
+      var sum = ok ? round6(a.value + b.value) : null;
+      return { formula: formula, miss: miss, sum: sum, total: ok ? total.value : null, equal: ok ? Math.abs(sum - total.value) < 0.0005 : null };
+    }
+    var chk1 = C('6 to 18 + 18 to 6', p1, p2);
+    var chk2 = C('Peak + off-peak total', peak, off);
+    function daily(prefix, unit) {
+      return R(unit, 'Today 6 AM − Yesterday 6 AM', [prefix + '_t6', prefix + '_y6'],
+        function () { return g(prefix + '_t6') - g(prefix + '_y6'); }, unit);
+    }
+    var other = [daily('kvarh', 'kVArh'), daily('mwh', 'MWh'), daily('mvarh', 'MVArh')];
+    var any = [total, p1, p2, peak, off].concat(other).some(function (r) { return r.value !== null; });
+    return { total: total, p1: p1, p2: p2, peak: peak, off: off, chk1: chk1, chk2: chk2, other: other, anyBad: anyBad, any: any, s: s, e: e };
+  }
+  function valsOf(res) {
+    return {
+      total: res.total.value, p1: res.p1.value, p2: res.p2.value, peak: res.peak.value, off: res.off.value,
+      kvarh: res.other[0].value, mwh: res.other[1].value, mvarh: res.other[2].value
+    };
+  }
+
+  /* drawing the results */
+  function missText(r) { return 'Needs: ' + r.miss.map(function (k) { return NAMES[k]; }).join(', '); }
+  function tile(r, tone, label) {
+    var t = el('div', 'tile' + (tone ? ' ' + tone : ''));
+    t.appendChild(el('div', 't-label', label || r.name));
+    var val = el('div', 't-val');
+    if (r.value === null) {
+      val.classList.add('empty');
+      val.textContent = '—';
+    } else {
+      val.appendChild(document.createTextNode(fmt(r.value)));
+      val.appendChild(el('small', null, ' ' + r.unit));
+      if (r.value < 0) t.classList.add('neg');
+    }
+    t.appendChild(val);
+    t.appendChild(el('div', 't-formula', r.formula));
+    if (r.value === null) t.appendChild(el('div', 't-need', missText(r)));
+    else if (r.value < 0) t.appendChild(el('div', 't-warn', 'Negative result. Check these readings, or whether the meter was reset.'));
+    return t;
+  }
+  function splitBar(a, b, la, lb, ca, cb) {
+    if (a.value === null || b.value === null || a.value < 0 || b.value < 0 || a.value + b.value <= 0) return null;
+    var sum = a.value + b.value, pa = a.value / sum * 100, pb = 100 - pa;
+    var wrap = el('div', 'split');
+    var bar = el('div', 'bar');
+    bar.setAttribute('role', 'img');
+    bar.setAttribute('aria-label', la + ' ' + pa.toFixed(1) + ' percent, ' + lb + ' ' + pb.toFixed(1) + ' percent');
+    var sa = el('span', 'seg ' + ca), sb = el('span', 'seg ' + cb);
+    sa.style.width = pa + '%';
+    sb.style.width = pb + '%';
+    bar.appendChild(sa);
+    bar.appendChild(sb);
+    wrap.appendChild(bar);
+    var lg = el('div', 'legend');
+    lg.appendChild(el('span', null, la + ' ' + pa.toFixed(1) + '%'));
+    lg.appendChild(el('span', null, lb + ' ' + pb.toFixed(1) + '%'));
+    wrap.appendChild(lg);
+    return wrap;
+  }
+  function checkBox(c) {
+    var state = c.equal === null ? 'idle' : (c.equal ? 'ok' : 'bad');
+    var box = el('div', 'check ' + state);
+    box.appendChild(el('span', 'c-icon', state === 'idle' ? '…' : (c.equal ? '✓' : '✗')));
+    var txt = el('div', 'c-text');
+    if (state === 'idle') {
+      txt.appendChild(el('strong', null, 'Check waiting for readings'));
+      txt.appendChild(el('div', 'c-sub', missText(c)));
+    } else {
+      txt.appendChild(el('strong', null, c.equal ? 'Verified: equal to the daily total' : 'Not equal to the daily total'));
+      txt.appendChild(el('div', 'c-sub', c.formula + ' = ' + fmt(c.sum) + ' kWh'));
+      txt.appendChild(el('div', 'c-sub', 'Daily total = ' + fmt(c.total) + ' kWh'));
+      if (!c.equal) txt.appendChild(el('div', 'c-sub', 'Difference: ' + fmt(round6(c.sum - c.total)) + ' kWh. Recheck the readings.'));
+    }
+    box.appendChild(txt);
+    return box;
+  }
+  function section(title, sub) {
+    var s = el('section', 'rsec');
+    var h = el('div', 'rsec-head');
+    h.appendChild(el('h3', null, title));
+    if (sub) h.appendChild(el('p', null, sub));
+    s.appendChild(h);
+    return s;
+  }
+  function render(res) {
+    var c = $('res-content');
+    c.textContent = '';
+    var label = fmtDate($('log_date').value);
+    c.appendChild(el('p', 'res-date', 'Report for ' + label + '. Log sheet 7 AM to 6 AM.'));
+    c.appendChild(tile(res.total, 'hero', 'Daily total (kWh)'));
+
+    var s1 = section('Day and night', '6 to 18 and 18 to 6');
+    var t1 = el('div', 'tiles');
+    t1.appendChild(tile(res.p1, 'day'));
+    t1.appendChild(tile(res.p2, 'night'));
+    s1.appendChild(t1);
+    var b1 = splitBar(res.p1, res.p2, '6 to 18', '18 to 6', 'day', 'night');
+    if (b1) s1.appendChild(b1);
+    s1.appendChild(checkBox(res.chk1));
+    c.appendChild(s1);
+
+    var s2 = section('Peak and off-peak', 'Peak hours ' + res.s + ' to ' + res.e);
+    var t2 = el('div', 'tiles');
+    t2.appendChild(tile(res.peak, 'peak'));
+    t2.appendChild(tile(res.off, 'off'));
+    s2.appendChild(t2);
+    var b2 = splitBar(res.peak, res.off, 'Peak', 'Off-peak', 'peak', 'off');
+    if (b2) s2.appendChild(b2);
+    s2.appendChild(checkBox(res.chk2));
+    c.appendChild(s2);
+
+    var s3 = section('Other meters', 'Daily total for each meter');
+    var t3 = el('div', 'tiles three');
+    res.other.forEach(function (r) { t3.appendChild(tile(r)); });
+    s3.appendChild(t3);
+    c.appendChild(s3);
+
+    lastSummary = summaryText(label, valsOf(res), res.chk1.equal, res.chk2.equal, res.s, res.e);
+    $('res-empty').hidden = true;
+    $('res-body').hidden = false;
+    $('stale').hidden = true;
+    $('fallback').hidden = true;
+    shown = true;
+  }
+  function summaryText(label, v, ok1, ok2, hs, he) {
+    var L = ['Energy report, ' + label, 'Log sheet 7 AM to 6 AM', '', 'kWh (active energy)'];
+    function line(name, val) { if (val !== null && val !== undefined) L.push(name + ': ' + fmt(val) + ' kWh'); }
+    function chk(name, ok) { if (ok !== null && ok !== undefined) L.push('Check, ' + name + ': ' + (ok ? 'equal to daily total' : 'NOT equal to daily total')); }
+    line('Daily total', v.total);
+    line('6 to 18', v.p1);
+    line('18 to 6', v.p2);
+    chk('6 to 18 + 18 to 6', ok1);
+    line('Peak (' + hs + ' to ' + he + ')', v.peak);
+    line('Off-peak total', v.off);
+    chk('peak + off-peak', ok2);
+    var other = [['kVArh', v.kvarh], ['MWh', v.mwh], ['MVArh', v.mvarh]].filter(function (x) { return x[1] !== null && x[1] !== undefined; });
+    if (other.length) {
+      L.push('');
+      other.forEach(function (x) { L.push(x[0] + ': ' + fmt(x[1])); });
+    }
+    return L.join('\n');
+  }
+  function hideResults() {
+    shown = false;
+    $('res-body').hidden = true;
+    $('res-empty').hidden = false;
+    $('stale').hidden = true;
+  }
+
+  /* history */
+  function loadHist() {
+    try {
+      var a = JSON.parse(localStorage.getItem(HSTORE) || '[]');
+      return Array.isArray(a) ? a.filter(function (h) { return h && h.inputs && h.vals; }).slice(0, MAXH) : [];
+    } catch (e) { return []; }
+  }
+  function saveHist() {
+    try { localStorage.setItem(HSTORE, JSON.stringify(hist)); $('foot').hidden = false; } catch (e) { /* storage not available */ }
+  }
+  function addHistory(res) {
+    var inputs = {};
+    KEYS.concat(['hour_start', 'hour_end']).forEach(function (k) { inputs[k] = $(k).value; });
+    var date = isDate($('log_date').value) ? $('log_date').value : todayStr();
+    var isExample = KEYS.every(function (k) { return inputs[k] === EXAMPLE[k]; });
+    var entry = {
+      id: Date.now() + '-' + Math.random().toString(36).slice(2, 6),
+      ts: new Date().toISOString(),
+      date: date, inputs: inputs, vals: valsOf(res),
+      ok1: res.chk1.equal, ok2: res.chk2.equal, hs: res.s, he: res.e, example: isExample
+    };
+    hist = hist.filter(function (h) { return h.date !== date; });
+    hist.unshift(entry);
+    hist = hist.slice(0, MAXH);
+    saveHist();
+    renderHist();
+  }
+  function histItem(cls, label, val, unit) {
+    var d = el('div', cls);
+    d.appendChild(el('dt', null, label));
+    d.appendChild(el('dd', null, val === null || val === undefined ? '—' : fmt(val) + (unit ? ' ' + unit : '')));
+    return d;
+  }
+  function renderHist() {
+    $('hist-count').textContent = String(hist.length);
+    $('btn-hist-clear').hidden = hist.length === 0;
+    var list = $('hist-list');
+    list.textContent = '';
+    if (!hist.length) {
+      var em = el('div', 'h-empty');
+      em.appendChild(el('p', null, 'No calculations yet.'));
+      em.appendChild(el('p', 'hint', 'Every time you press Start calculation, the result is saved here. The last 10 are kept.'));
+      list.appendChild(em);
+      return;
+    }
+    hist.forEach(function (h) {
+      var card = el('article', 'h-card');
+      var top = el('div', 'h-top');
+      var tl = el('div');
+      tl.appendChild(el('h3', null, fmtDate(h.date)));
+      tl.appendChild(el('p', null, 'Calculated ' + fmtStamp(h.ts)));
+      top.appendChild(tl);
+      var pills = el('div', 'pills');
+      if (h.example) pills.appendChild(el('span', 'pill note', 'Example numbers'));
+      if (h.ok1 === true && h.ok2 === true) pills.appendChild(el('span', 'pill ok', 'Both checks passed'));
+      else if (h.ok1 === false || h.ok2 === false) pills.appendChild(el('span', 'pill bad', 'A check failed'));
+      else pills.appendChild(el('span', 'pill', 'Checks incomplete'));
+      top.appendChild(pills);
+      card.appendChild(top);
+
+      var v = h.vals, grid = el('dl', 'h-grid');
+      grid.appendChild(histItem('', 'Daily total', v.total, 'kWh'));
+      grid.appendChild(histItem('c-day', '6 to 18', v.p1, 'kWh'));
+      grid.appendChild(histItem('c-night', '18 to 6', v.p2, 'kWh'));
+      grid.appendChild(histItem('c-peak', 'Peak (' + h.hs + ' to ' + h.he + ')', v.peak, 'kWh'));
+      grid.appendChild(histItem('c-off', 'Off-peak total', v.off, 'kWh'));
+      grid.appendChild(histItem('', 'kVArh', v.kvarh));
+      grid.appendChild(histItem('', 'MWh', v.mwh));
+      grid.appendChild(histItem('', 'MVArh', v.mvarh));
+      card.appendChild(grid);
+
+      var act = el('div', 'btn-row');
+      var bOpen = el('button', 'btn btn-ghost btn-small', 'Open readings');
+      bOpen.type = 'button';
+      var bCopy = el('button', 'btn btn-ghost btn-small', 'Copy');
+      bCopy.type = 'button';
+      var bDel = el('button', 'btn btn-ghost btn-small', 'Delete');
+      bDel.type = 'button';
+      act.appendChild(bOpen);
+      act.appendChild(bCopy);
+      act.appendChild(bDel);
+      card.appendChild(act);
+      armable(bOpen, 'Open readings', 'Replace current entries?', hasData, function () { openEntry(h); });
+      bCopy.addEventListener('click', function () {
+        copyText(summaryText(fmtDate(h.date), h.vals, h.ok1, h.ok2, h.hs, h.he));
+      });
+      armable(bDel, 'Delete', 'Tap again to delete', function () { return true; }, function () {
+        hist = hist.filter(function (x) { return x.id !== h.id; });
+        saveHist();
+        renderHist();
+        toast('Entry deleted.');
+      });
+      list.appendChild(card);
+    });
+  }
+  function openEntry(h) {
+    KEYS.forEach(function (k) { $(k).value = h.inputs[k] || ''; setInvalid(k, false); });
+    ['hour_start', 'hour_end'].forEach(function (k) {
+      if (/^(\d|1\d|2[0-3])$/.test(String(h.inputs[k]))) $(k).value = String(h.inputs[k]);
+    });
+    $('log_date').value = h.date;
+    syncHints();
+    updateCounts();
+    save();
+    setView('calc');
+    var res = compute();
+    if (res.any && !res.anyBad) render(res); else hideResults();
+    toast('Readings from ' + fmtDate(h.date) + ' loaded.');
+    scrollToId('results');
+  }
+
+  /* views */
+  function setView(name) {
+    var calc = name === 'calc';
+    $('view-calc').hidden = !calc;
+    $('view-hist').hidden = calc;
+    $('tab-calc').setAttribute('aria-selected', calc ? 'true' : 'false');
+    $('tab-hist').setAttribute('aria-selected', calc ? 'false' : 'true');
+    $('toast').hidden = true;
+    window.scrollTo(0, 0);
+  }
+  function scrollToId(id) {
+    var reduce = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    $(id).scrollIntoView({ behavior: reduce ? 'auto' : 'smooth', block: 'start' });
+  }
+
+  function run() {
+    var res = compute();
+    if (res.anyBad) {
+      toast('Some readings are not valid numbers. Fix the marked fields.', true);
+      var f = document.querySelector('.field.invalid input');
+      if (f) f.focus();
+      return;
+    }
+    if (!res.any) {
+      toast('Enter your readings first, then press Start calculation.', true);
+      return;
+    }
+    render(res);
+    addHistory(res);
+    toast('Calculated and saved to History.');
+    try { $('res-h').focus({ preventScroll: true }); } catch (e) { /* ignore */ }
+    scrollToId('results');
+  }
+
+  /* saving entries on this device */
+  function save() {
+    try {
+      var o = {};
+      KEYS.concat(['hour_start', 'hour_end', 'log_date']).forEach(function (k) { o[k] = $(k).value; });
+      localStorage.setItem(STORE, JSON.stringify(o));
+      $('foot').hidden = false;
+    } catch (e) { /* storage not available */ }
+  }
+  function load() {
+    try {
+      var raw = localStorage.getItem(STORE);
+      if (!raw) return;
+      var o = JSON.parse(raw);
+      KEYS.forEach(function (k) { if (typeof o[k] === 'string') $(k).value = o[k]; });
+      ['hour_start', 'hour_end'].forEach(function (k) {
+        if (typeof o[k] === 'string' && /^(\d|1\d|2[0-3])$/.test(o[k])) $(k).value = o[k];
+      });
+      if (typeof o.log_date === 'string' && isDate(o.log_date)) $('log_date').value = o.log_date;
+      $('foot').hidden = false;
+    } catch (e) { /* ignore */ }
+  }
+
+  function hasData() { return KEYS.some(function (k) { return $(k).value.trim() !== ''; }); }
+  function armable(btn, idle, armedText, needsConfirm, action) {
+    var timer = null;
+    function reset() { clearTimeout(timer); timer = null; btn.textContent = idle; btn.classList.remove('armed'); }
+    btn.addEventListener('click', function () {
+      if (timer === null && needsConfirm()) {
+        btn.textContent = armedText;
+        btn.classList.add('armed');
+        timer = setTimeout(reset, 4000);
+      } else {
+        reset();
+        action();
+      }
+    });
+  }
+
+  function doClear() {
+    KEYS.forEach(function (k) { $(k).value = ''; setInvalid(k, false); });
+    $('hour_start').value = '17';
+    $('hour_end').value = '21';
+    syncHints();
+    updateCounts();
+    hideResults();
+    save();
+    toast('All fields cleared.');
+  }
+  function doExample() {
+    KEYS.forEach(function (k) { $(k).value = EXAMPLE[k]; setInvalid(k, false); });
+    $('hour_start').value = '17';
+    $('hour_end').value = '21';
+    syncHints();
+    updateCounts();
+    if (shown) $('stale').hidden = false;
+    save();
+    toast('Example numbers loaded. Press Clear all before you enter real readings.');
+  }
+  function doNext() {
+    var carried = {};
+    CARRY.forEach(function (p) {
+      var x = parseVal(p[0]);
+      carried[p[1]] = x.state === 'ok' ? $(p[0]).value.trim() : '';
+    });
+    KEYS.forEach(function (k) { $(k).value = carried[k] || ''; setInvalid(k, false); });
+    $('log_date').value = addDay($('log_date').value);
+    updateCounts();
+    hideResults();
+    save();
+    window.scrollTo(0, 0);
+    toast('Ready for the next day. Yesterday 6 AM readings are filled in.');
+  }
+
+  function copyText(text) {
+    if (window.AndroidApp) {
+      window.AndroidApp.copy(text);
+      toast('Summary copied. You can paste it into a message.');
+      return;
+    }
+    var box = $('copybox');
+    function fallback() {
+      $('fallback').hidden = false;
+      box.value = text;
+      box.focus();
+      box.select();
+      var ok = false;
+      try { ok = document.execCommand('copy'); } catch (e) { ok = false; }
+      if (ok) { $('fallback').hidden = true; toast('Summary copied.'); }
+      else { toast('Copy was blocked. The text is selected at the bottom of the page.', true); $('fallback').scrollIntoView({ block: 'center' }); }
+    }
+    if (navigator.clipboard && navigator.clipboard.writeText) {
+      navigator.clipboard.writeText(text).then(function () {
+        $('fallback').hidden = true;
+        toast('Summary copied. You can paste it into a message.');
+      }, fallback);
+    } else {
+      fallback();
+    }
+  }
+
+  /* wiring */
+  $('calc').addEventListener('submit', function (ev) { ev.preventDefault(); run(); });
+  function onEdit(ev) {
+    var t = ev.target;
+    if (t && NAMES[t.id]) setInvalid(t.id, false);
+    syncHints();
+    updateCounts();
+    save();
+    if (shown) $('stale').hidden = false;
+  }
+  $('calc').addEventListener('input', onEdit);
+  $('calc').addEventListener('change', onEdit);
+  $('btn-example').addEventListener('click', doExample);
+  $('btn-today').addEventListener('click', function () { $('log_date').value = todayStr(); onEdit({ target: $('log_date') }); });
+  armable($('btn-clear'), 'Clear all', 'Tap again to clear', hasData, doClear);
+  armable($('btn-next'), 'Start next day', 'Tap again to confirm', function () { return true; }, doNext);
+  armable($('btn-hist-clear'), 'Clear history', 'Tap again to clear', function () { return true; }, function () {
+    hist = [];
+    saveHist();
+    renderHist();
+    toast('History cleared.');
+  });
+  $('btn-copy').addEventListener('click', function () { copyText(lastSummary); });
+  $('tab-calc').addEventListener('click', function () { setView('calc'); });
+  $('tab-hist').addEventListener('click', function () { setView('hist'); });
+
+  $('log_date').value = todayStr();
+  load();
+  syncHints();
+  updateCounts();
+  hist = loadHist();
+  renderHist();
+})();
+</script>
+</body>
+</html>
